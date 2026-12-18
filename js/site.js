@@ -187,6 +187,13 @@ function releaseMomentum(e){
  return {x:Math.max(-tossPhysics.maxX*ratio,Math.min(tossPhysics.maxX*ratio,x)),y:Math.max(-tossPhysics.maxUp*ratio,Math.min(tossPhysics.maxDown*ratio,y))};
 }
 let speechTimer,held=null,origin=null,dragged=false,suppressClick=false,currentAction='idle',actionTime=0,lastFrameKey='',lastTime=0,posX=0,posY=0,fallSpeed=0,walkTarget=0,nextWalk=8,clock=0;
+// Leave the phone link column clear when the figure walks on its own.
+const trackList=document.querySelector('.tracks');
+function walkMin(){
+ if(!trackList||getComputedStyle(trackList).getPropertyValue('--beside-sleeve').trim()!=='1')return 0;
+ const rect=trackList.getBoundingClientRect();
+ return rect.bottom>limits().floor&&rect.top<innerHeight?Math.min(limits().maxX,Math.ceil(rect.right)+3):0;
+}
 function limits(){return {maxX:Math.max(0,innerWidth-companion.offsetWidth),floor:Math.max(0,innerHeight-companion.offsetHeight-10)};}
 function place(){companion.style.left=posX+'px';companion.style.top=posY+'px';bubble.style.left=(Math.max(5,Math.min(innerWidth-185,posX+companion.offsetWidth-180))-posX)+'px';bubble.style.right='auto';bubble.style.bottom=posY<85?'auto':'calc(100% + 5px)';bubble.style.top=posY<85?'calc(100% + 5px)':'auto';}
 function setAction(name){currentAction=name;actionTime=0;lastFrameKey='';companion.dataset.action=name;}
@@ -233,7 +240,7 @@ function step(now){
   if(Math.abs(walkTarget-posX)<.1){posX=walkTarget;setAction('idle');nextWalk=clock+6+Math.random()*5;}place();
  }else if((clickActions.includes(currentAction)||currentAction==='landing')&&actionTime>=actions[currentAction].count/actions[currentAction].fps){setAction('idle');nextWalk=clock+8;}
  else if(currentAction==='idle'&&held===null&&!reduced.matches&&clock>=nextWalk){
-  const min=0,max=limits().maxX;
+  const min=walkMin(),max=limits().maxX;
   walkTarget=Math.max(min,Math.min(max,posX+(posX>(min+max)/2?-1:1)*(90+Math.random()*130)));
   if(Math.abs(walkTarget-posX)>10)setAction(walkTarget<posX?'left':'right');else nextWalk=clock+6;
  }
@@ -256,7 +263,7 @@ function finishCompanionDrag(e){
  bubble.hidden=true;clearTimeout(speechTimer);if(reduced.matches){land();}else{const momentum=releaseMomentum(e);setAction('falling');fallSpeed=momentum.y;tossSpeedX=momentum.x;tossOriginX=posX;}dragSamples=[];renderFrame();
 }
 companionButton.addEventListener('pointerup',finishCompanionDrag);companionButton.addEventListener('pointercancel',finishCompanionDrag);companionButton.addEventListener('lostpointercapture',finishCompanionDrag);companionButton.addEventListener('dragstart',e=>e.preventDefault());
-window.addEventListener('resize',()=>{const bounds=limits();posX=Math.min(posX,bounds.maxX);walkTarget=Math.min(walkTarget,bounds.maxX);if(held===null&&currentAction!=='falling')posY=bounds.floor;else posY=Math.min(posY,bounds.floor);place();});
+window.addEventListener('resize',()=>{const bounds=limits(),min=held===null&&currentAction!=='falling'?walkMin():0;posX=Math.max(min,Math.min(posX,bounds.maxX));walkTarget=Math.max(min,Math.min(walkTarget,bounds.maxX));if(held===null&&currentAction!=='falling')posY=bounds.floor;else posY=Math.min(posY,bounds.floor);place();});
 reduced.addEventListener('change',()=>{if(reduced.matches&&held===null){posY=limits().floor;setAction('idle');place();}lastFrameKey='';renderFrame();});
 posX=Math.max(0,limits().maxX-18);posY=limits().floor;place();companion.dataset.action='idle';requestAnimationFrame(step);
 
