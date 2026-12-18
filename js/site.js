@@ -42,17 +42,63 @@ function resetMotion(){cancelAnimationFrame(frame);last=0;if(saverMode==='stars'
 function show(isPreview=false){if(document.hidden){arm();return;}active=true;movementBlockedUntil=performance.now()+(isPreview?1000:0);pointerAnchor=lastPointer?{...lastPointer}:null;previousFocus=document.activeElement;saver.dataset.mode=saverMode;saver.hidden=false;page.inert=true;saver.focus({preventScroll:true});if(spin)spin.pause();resetMotion();}
 function hide(){active=false;cancelAnimationFrame(frame);saver.hidden=true;page.inert=false;if(previousFocus&&previousFocus.isConnected)previousFocus.focus({preventScroll:true});if(spin&&!document.hidden)spin.play();}
 function arm(){clearTimeout(idleTimer);idleTimer=setTimeout(show,30000);}
+// A wake gesture can generate pointer, touch and click events in sequence.
+// Consume the entire gesture before any page or music handlers see it.
+let wakePointer=false,moveWakeUntil=0,wakeCleanup;
+const wakeKeys=new Set();
+function consume(e){
+ if(e.cancelable)e.preventDefault();
+ e.stopImmediatePropagation();
+}
 function activity(e){
+ const now=performance.now();
  if(e.type==='pointermove'){
-  if(active){if(!meaningfulPointerMovement(e,performance.now()))return;}
-  else lastPointer={x:e.clientX,y:e.clientY};
+  if(active&&!meaningfulPointerMovement(e,now))return;
+  lastPointer={x:e.clientX,y:e.clientY};
+  if(active)moveWakeUntil=now+250;
  }
- if(active){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();hide();}
+ if(e.type==='keydown'){
+  const key=e.code||e.key;
+  if(e.repeat&&wakeKeys.has(key)){consume(e);return;}
+  wakeKeys.delete(key);
+  if(active)wakeKeys.add(key);
+  else if(!e.repeat){wakePointer=false;moveWakeUntil=0;}
+ }
+ if(e.type==='pointerdown'){
+  clearTimeout(wakeCleanup);
+  wakePointer=active||now<moveWakeUntil;
+  moveWakeUntil=0;
+ }else if(e.type==='touchstart'&&active)wakePointer=true;
+ if(active){
+  consume(e);hide();
+ }else if(wakePointer&&(e.type==='pointerdown'||e.type==='touchstart'||(e.type==='pointermove'&&e.buttons))){
+  consume(e);
+ }
  arm();
 }
-['pointermove','pointerdown','keydown','wheel','touchstart'].forEach(type=>window.addEventListener(type,activity,{capture:true,passive:false}));
+const captureInput={capture:true,passive:false};
+['pointermove','pointerdown','keydown','wheel','touchstart'].forEach(type=>window.addEventListener(type,activity,captureInput));
+window.addEventListener('keyup',e=>{
+ if(wakeKeys.delete(e.code||e.key))consume(e);
+},captureInput);
+window.addEventListener('blur',()=>wakeKeys.clear());
+function finishWake(e){
+ if(!active&&!wakePointer)return;
+ const click=e.type==='click'||e.type==='auxclick';
+ if(!active&&click&&e.detail===0)return;
+ consume(e);
+ if(e.type==='pointerup'||e.type==='pointercancel'||e.type==='touchend'||e.type==='touchcancel'){
+  // A cancelled tap may never produce a click. A new press resets this immediately.
+  clearTimeout(wakeCleanup);
+  wakeCleanup=setTimeout(()=>{wakePointer=false;},600);
+ }
+ if(click){
+  wakePointer=false;
+  if(active){hide();arm();}
+ }
+}
+['pointerup','pointercancel','touchend','touchcancel','mousedown','mouseup','click','auxclick','contextmenu'].forEach(type=>window.addEventListener(type,finishWake,captureInput));
 window.addEventListener('scroll',()=>{if(!active)arm();},{passive:true});
-saver.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(active)hide();arm();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(idleTimer);if(active)hide();if(spin)spin.pause();}else{if(spin)spin.play();arm();}});
 window.addEventListener('resize',()=>{if(active)resetMotion();});
 reduced.addEventListener('change',()=>{syncDisc();if(active)resetMotion();});arm();
