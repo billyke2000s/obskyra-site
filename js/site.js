@@ -38,8 +38,8 @@ function tick(now){
  if(y>=b.h){y=b.h;vy=-Math.abs(vy);hit=true;}else if(y<=0){y=0;vy=Math.abs(vy);hit=true;}
  if(hit)logo.style.color=colors[++color%colors.length];position();frame=requestAnimationFrame(tick);
 }
-function resetMotion(){cancelAnimationFrame(frame);last=0;if(saverMode==='stars'){setupStars();drawStars(0);if(active&&!reduced.matches)frame=requestAnimationFrame(tick);return;}const b=bounds();x=reduced.matches?b.w/2:Math.min(Math.max(0,x),b.w);y=reduced.matches?b.h/2:Math.min(Math.max(0,y),b.h);position();if(active&&!reduced.matches)frame=requestAnimationFrame(tick);}
-function show(isPreview=false){if(document.hidden){arm();return;}active=true;movementBlockedUntil=performance.now()+(isPreview?1000:0);pointerAnchor=lastPointer?{...lastPointer}:null;previousFocus=document.activeElement;saver.dataset.mode=saverMode;saver.hidden=false;page.inert=true;saver.focus({preventScroll:true});if(spin)spin.pause();resetMotion();}
+function resetMotion(center=false){cancelAnimationFrame(frame);last=0;if(saverMode==='stars'){setupStars();drawStars(0);if(active&&!reduced.matches)frame=requestAnimationFrame(tick);return;}const b=bounds();x=center||reduced.matches?b.w/2:Math.min(Math.max(0,x),b.w);y=center||reduced.matches?Math.min(b.h,Math.max(0,(saver.clientHeight-logo.offsetHeight)/2)):Math.min(Math.max(0,y),b.h);position();if(active&&!reduced.matches)frame=requestAnimationFrame(tick);}
+function show(isPreview=false){if(document.hidden){arm();return;}active=true;movementBlockedUntil=performance.now()+(isPreview?1000:0);pointerAnchor=lastPointer?{...lastPointer}:null;previousFocus=document.activeElement;saver.dataset.mode=saverMode;saver.hidden=false;page.inert=true;saver.focus({preventScroll:true});if(spin)spin.pause();resetMotion(true);}
 function hide(){active=false;cancelAnimationFrame(frame);saver.hidden=true;page.inert=false;if(previousFocus&&previousFocus.isConnected)previousFocus.focus({preventScroll:true});if(spin&&!document.hidden)spin.play();}
 function arm(){clearTimeout(idleTimer);idleTimer=setTimeout(show,30000);}
 // A wake gesture can generate pointer, touch and click events in sequence.
