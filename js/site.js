@@ -195,14 +195,32 @@ function walkMin(){
  return rect.bottom>limits().floor&&rect.top<innerHeight?Math.min(limits().maxX,Math.ceil(rect.right)+3):0;
 }
 function limits(){return {maxX:Math.max(0,innerWidth-companion.offsetWidth),floor:Math.max(0,innerHeight-companion.offsetHeight-10)};}
-function place(){companion.style.left=posX+'px';companion.style.top=posY+'px';bubble.style.left=(Math.max(5,Math.min(innerWidth-185,posX+companion.offsetWidth-180))-posX)+'px';bubble.style.right='auto';bubble.style.bottom=posY<85?'auto':'calc(100% + 5px)';bubble.style.top=posY<85?'calc(100% + 5px)':'auto';}
+let headTop=.1;
+function placeBubble(){
+ if(bubble.hidden)return;
+ const width=bubble.offsetWidth,height=bubble.offsetHeight;
+ const centre=posX+companion.offsetWidth/2;
+ const left=Math.max(6,Math.min(innerWidth-width-6,centre-width/2));
+ const top=companion.offsetHeight*headTop-height-10;
+ const below=posY+top<6;
+ bubble.classList.toggle('below',below);
+ bubble.style.left=(left-posX)+'px';
+ bubble.style.setProperty('--tail',(centre-left)+'px');
+ bubble.style.top=(below?companion.offsetHeight+8:top)+'px';
+}
+function place(){
+ companion.style.left=posX+'px';companion.style.top=posY+'px';
+ placeBubble();
+}
 function setAction(name){currentAction=name;actionTime=0;lastFrameKey='';companion.dataset.action=name;}
-function speak(kind){clearTimeout(speechTimer);bubble.textContent=lines[kind][lineIndex[kind]++%lines[kind].length];bubble.hidden=false;speechTimer=setTimeout(()=>bubble.hidden=true,3200);}
+function speak(kind){clearTimeout(speechTimer);bubble.textContent=lines[kind][lineIndex[kind]++%lines[kind].length];bubble.hidden=false;placeBubble();speechTimer=setTimeout(()=>bubble.hidden=true,3200);}
 function renderFrame(){
  const action=actions[currentAction],sheet=sheets[action.sheet];if(!sheet.ready||!spriteContext)return;
  const offset=reduced.matches?0:(action.loop?Math.floor(actionTime*action.fps)%action.count:Math.min(action.count-1,Math.floor(actionTime*action.fps)));
  const index=action.start+(reduced.matches&&clickActions.includes(currentAction)?2:offset),key=currentAction+':'+index;if(key===lastFrameKey)return;lastFrameKey=key;
  const frame=sheet.frames[index];
+ headTop=Math.max(0,(380+(frame.y-frame.baseline)*frame.scale)/sprite.height);
+ placeBubble();
  spriteContext.clearRect(0,0,sprite.width,sprite.height);
  spriteContext.save();if(sheet.mirror){spriteContext.translate(sprite.width,0);spriteContext.scale(-1,1);}
  spriteContext.drawImage(sheet.image,frame.x,frame.y,frame.w,frame.h,128+(frame.x-frame.anchorX)*frame.scale,380+(frame.y-frame.baseline)*frame.scale,frame.w*frame.scale,frame.h*frame.scale);
@@ -270,5 +288,3 @@ posX=Math.max(0,limits().maxX-18);posY=limits().floor;place();companion.dataset.
 
 
 })();
-;
-(()=>{const c=document.querySelector('.cover-button');if(!c)return;let on=false;c.addEventListener('click',()=>{on=!on;document.dispatchEvent(new CustomEvent('obskyra-music-state',{detail:{playing:on}}));});})();
